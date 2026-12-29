@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta name="robots" content="noindex,nofollow">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0E4A5C">
+<link rel="icon" href="data:,">
+<title>미야자키 길잡이</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+:root{
+  --bg:#E6EFEC; --ink:#12303B; --main:#0E4A5C; --sun:#F2C230;
+  --open:#2E7D5B; --closed:#C8452F; --unk:#6F8790;
+  --open-t:#216146; --closed-t:#A5321E; --unk-t:#4F676F;
+  --line:#B7CAC6; --soft:#D8E6E2; --sub:#3F5A64;
+  --sans:"IBM Plex Sans KR",system-ui,-apple-system,"Noto Sans KR",sans-serif;
+  --serif:"Gowun Batang","Noto Serif KR",serif;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55;font-variant-numeric:tabular-nums;padding-bottom:76px}
+.app{max-width:520px;margin:0 auto;background:var(--bg);min-height:100vh}
+button{font:inherit;color:inherit;cursor:pointer}
+a{color:var(--main)}
+:focus-visible{outline:3px solid var(--main);outline-offset:2px}
+.hide{display:none!important}
+
+/* 날짜 띠 */
+.strip{position:sticky;top:0;z-index:30;background:var(--main);color:#fff}
+.strip h1{margin:0;padding:10px 14px 6px;font-family:var(--serif);font-weight:700;font-size:17px;letter-spacing:.02em}
+.days{display:flex;border-top:1px solid rgba(255,255,255,.28)}
+.days button{flex:1;min-height:56px;background:transparent;border:0;border-right:1px solid rgba(255,255,255,.28);color:#fff;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;padding:4px 0 4px 10px;transition:background .18s}
+.days button:last-child{border-right:0}
+.days .dt{font-size:17px;font-weight:700;line-height:1.1}
+.days .wd{font-size:11px;opacity:.85}
+.days button[aria-pressed="true"]{background:var(--sun);color:var(--ink)}
+.days button[aria-pressed="true"] .wd{opacity:1}
+.days button:focus-visible{outline-color:#fff;outline-offset:-4px}
+.days button[aria-pressed="true"]:focus-visible{outline-color:var(--ink)}
+.hub{background:var(--ink);color:#fff;padding:6px 14px;font-size:13px}
+.hub b{font-weight:600}
+
+/* 거르기 */
+.filters{padding:12px 14px 4px}
+.chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;margin:0 -14px;padding-left:14px;padding-right:14px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:0 0 auto;min-height:44px;padding:0 14px;border:1px solid var(--main);background:transparent;color:var(--main);border-radius:22px;font-size:14px;font-weight:500;white-space:nowrap}
+.chip[aria-pressed="true"]{background:var(--main);color:#fff}
+.switches{display:flex;flex-wrap:wrap;gap:4px 18px;margin-top:2px}
+.sw{display:inline-flex;align-items:center;gap:10px;min-height:44px;background:none;border:0;padding:0;font-size:14px;font-weight:500;text-align:left}
+.sw .tr{width:40px;height:22px;border-radius:11px;border:2px solid var(--main);position:relative;flex:none;background:transparent;transition:background .18s}
+.sw .tr::after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:var(--main);transition:transform .18s,background .18s}
+.sw[aria-pressed="true"] .tr{background:var(--main)}
+.sw[aria-pressed="true"] .tr::after{transform:translateX(18px);background:var(--sun)}
+.search{display:block;width:100%;min-height:44px;margin-top:2px;padding:0 12px;border:1px solid var(--line);border-bottom:2px solid var(--main);background:#F4F9F7;color:var(--ink);font:inherit;border-radius:0}
+.search::placeholder{color:#5A737C}
+
+/* 지도 */
+.mapbar{padding:6px 14px 8px}
+.mapbtn{width:100%;min-height:44px;border:1px solid var(--main);background:transparent;color:var(--main);font-weight:600;text-align:left;padding:0 12px}
+#mapbox{height:45vh;min-height:260px;border-top:2px solid var(--main);border-bottom:2px solid var(--main);background:var(--soft);position:relative}
+#map{position:absolute;inset:0}
+.mapmsg{position:absolute;inset:0;display:flex;align-items:center;padding:20px;color:var(--sub);font-size:14px;z-index:400;background:var(--soft)}
+.legend{display:flex;flex-wrap:wrap;gap:2px 12px;padding:6px 14px;font-size:12px;color:var(--sub)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+.legend i.dia{border-radius:0;transform:rotate(45deg);width:9px;height:9px}
+.hubpin{width:18px;height:18px;background:var(--sun);border:3px solid var(--ink);transform:rotate(45deg)}
+
+/* 목록(시간표 줄) */
+.count{padding:8px 14px 6px;font-size:13px;color:var(--sub)}
+.list{border-top:2px solid var(--ink)}
+.row{border-bottom:1px solid var(--line)}
+.row.dim .head{opacity:.5}
+.head{display:grid;grid-template-columns:78px 1fr;gap:0 10px;width:100%;text-align:left;background:transparent;border:0;padding:12px 14px;min-height:64px;align-items:start}
+.eta{border-right:1px solid var(--line);padding-right:8px;min-height:48px}
+.eta small{display:block;font-size:11px;color:var(--sub);line-height:1.2}
+.eta .num{font-size:30px;font-weight:700;line-height:1.05;color:var(--main);letter-spacing:-.02em}
+.eta .num u{text-decoration:none;font-size:13px;font-weight:600;margin-left:1px;letter-spacing:0}
+.eta .num.long{font-size:18px;line-height:1.2}
+.eta .num.long u{font-size:12px}
+.nm{font-family:var(--serif);font-weight:700;font-size:17px;line-height:1.3}
+.pick3{display:inline-block;background:var(--sun);color:var(--ink);font-family:var(--sans);font-size:11px;font-weight:700;padding:0 6px;margin-left:6px;vertical-align:2px;line-height:18px}
+.ja{font-size:12px;color:var(--sub);margin-top:1px}
+.why{font-size:14px;margin-top:4px;line-height:1.5}
+.line2{display:flex;flex-wrap:wrap;align-items:center;gap:2px 14px;margin-top:6px;font-size:13px}
+.price{color:var(--sub);display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden;min-width:0}
+.st{font-weight:700;display:inline-flex;align-items:center;gap:6px}
+.st::before{content:"";width:9px;height:9px;flex:none}
+.st.open{color:var(--open-t)} .st.open::before{background:var(--open);border-radius:50%}
+.st.short{color:var(--open-t)} .st.short::before{background:linear-gradient(90deg,var(--open) 50%,transparent 50%);border:1.5px solid var(--open);border-radius:50%}
+.st.closed{color:var(--closed-t)} .st.closed::before{background:var(--closed);clip-path:polygon(0 0,100% 100%,100% 0,0 100%);}
+.st.unknown{color:var(--unk-t)} .st.unknown::before{border:2px solid var(--unk);border-radius:2px}
+.xwrap{display:grid;grid-template-rows:0fr;transition:grid-template-rows .22s ease}
+.row.open .xwrap{grid-template-rows:1fr}
+.xin{overflow:hidden}
+.xbody{margin:0 14px 14px 88px;padding:12px 12px 14px;background:#D6E5E1;border-left:3px solid var(--main)}
+.xbody p{margin:0 0 10px}
+.story{font-family:var(--serif);font-size:15.5px;line-height:1.75}
+.flag{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border:1px solid var(--unk-t);color:var(--unk-t);margin:0 6px 8px 0}
+.kv{display:grid;grid-template-columns:62px 1fr;gap:4px 8px;margin:0 0 10px;font-size:14px}
+.kv dt{color:var(--sub);font-size:12.5px;padding-top:1px}
+.kv dd{margin:0;word-break:break-word}
+.five{display:grid;grid-template-columns:repeat(5,1fr);border:1px solid var(--line);background:#EEF5F3;margin:0 0 6px}
+.five div{padding:6px 2px 6px 6px;border-right:1px solid var(--line);font-size:12px;min-width:0}
+.five div:last-child{border-right:0}
+.five b{display:block;font-size:13px}
+.five span{font-weight:700}
+.five .open span,.five .short span{color:var(--open-t)}
+.five .closed span{color:var(--closed-t)}
+.five .unknown span{color:var(--unk-t)}
+.five .cur{background:var(--sun);}
+.note{font-size:13px;color:var(--sub);margin:0 0 10px}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
+.btn{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border:1px solid var(--main);background:var(--main);color:#fff;text-decoration:none;font-weight:600;font-size:14px}
+.btn.alt{background:transparent;color:var(--main)}
+.srcs a{display:inline-block;margin-right:12px;min-height:30px;line-height:30px}
+
+.empty{padding:28px 14px 16px}
+.empty h2{font-family:var(--serif);font-size:18px;margin:0 0 8px}
+.empty p{margin:0 0 12px;color:var(--sub)}
+.empty .btns{margin:0}
+
+/* 읽을거리 */
+.notes h2{font-family:var(--serif);font-size:15px;margin:0;padding:18px 14px 6px;color:var(--main);border-bottom:2px solid var(--ink)}
+.nt{border-bottom:1px solid var(--line)}
+.nt>button{width:100%;min-height:48px;text-align:left;background:transparent;border:0;padding:8px 14px;font-family:var(--serif);font-weight:700;font-size:17px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.nt>button .pm{font-family:var(--sans);font-weight:500;font-size:20px;color:var(--main);width:24px;text-align:center}
+.nt .xwrap{transition:grid-template-rows .22s ease}
+.nt.open .xwrap{grid-template-rows:1fr}
+.nbody{padding:2px 14px 14px;font-family:var(--serif);font-size:15.5px;line-height:1.8}
+.nbody p{margin:0 0 10px}
+.nbody table{border-collapse:collapse;width:100%;font-family:var(--sans);font-size:13.5px;margin:0 0 10px}
+.nbody th,.nbody td{border:1px solid var(--line);padding:5px 7px;text-align:left;vertical-align:top}
+.nbody th{background:var(--soft)}
+.nbody ul,.nbody ol{padding-left:20px;margin:0 0 10px}
+.nbody a{word-break:break-all}
+
+.foot{padding:20px 14px 12px;font-size:12px;color:var(--sub);line-height:1.6}
+
+/* 아래 탭 */
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:40;background:var(--ink)}
+.tabs div{max-width:520px;margin:0 auto;display:flex}
+.tabs button{flex:1;min-height:56px;border:0;background:transparent;color:#C9DAD6;font-weight:600;font-size:15px;border-top:3px solid transparent}
+.tabs button[aria-selected="true"]{color:#fff;border-top-color:var(--sun);background:rgba(255,255,255,.08)}
+.tabs button:focus-visible{outline-color:#fff;outline-offset:-5px}
+
+.leaflet-container{font-family:var(--sans)}
+.leaflet-popup-content{font-size:13px;margin:10px 12px}
+.pp{font-weight:700}
+
+@media (min-width:600px){ .app{border-left:1px solid var(--line);border-right:1px solid var(--line)} }
+@media (prefers-reduced-motion:reduce){ *{transition:none!important;animation:none!important;scroll-behavior:auto!important} }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="strip">
+    <h1>미야자키 길잡이</h1>
+    <div class="days" id="days" role="group" aria-label="날짜 고르기"></div>
+    <div class="hub" id="hub"></div>
+  </header>
+
+  <main>
+    <section id="viewList">
+      <div class="filters">
+        <div class="chips" id="chips" role="group" aria-label="종류 고르기"></div>
+        <div class="switches">
+          <button class="sw" id="swOpen" aria-pressed="false"><span class="tr"></span>오늘 여는 곳만</button>
+          <button class="sw" id="swPick" aria-pressed="false"><span class="tr"></span>꼭 갈 곳만</button>
+        </div>
+        <input class="search" id="q" type="search" placeholder="이름으로 찾기" aria-label="이름으로 찾기" autocomplete="off">
+      </div>
+      <div class="mapbar"><button class="mapbtn" id="mapBtn" aria-expanded="false" aria-controls="mapbox">지도 펴기</button></div>
+      <div id="mapbox" class="hide"><div id="map"></div><div class="mapmsg hide" id="mapmsg"></div></div>
+      <div class="legend hide" id="legend"></div>
+      <div class="count" id="count" aria-live="polite"></div>
+      <div class="list" id="list"></div>
+      <div class="empty hide" id="empty"></div>
+    </section>
+
+    <section id="viewNotes" class="notes hide"></section>
+
+    <p class="foot">가격과 영업시간은 2026년 12월 29일에 확인한 내용입니다. '확인 필요'는 가기 전에 전화해 보세요.</p>
+  </main>
+</div>
+
+<nav class="tabs" aria-label="화면 고르기"><div role="tablist">
+  <button role="tab" id="tabList" aria-selected="true">갈 곳</button>
+  <button role="tab" id="tabNotes" aria-selected="false">읽을거리</button>
+</div></nav>
+
+<script>
+(function(){
+"use strict";
+var DATES=[
+  {k:"12/29",h:"1229",d:"12/29",wd:"화",hub:0},
+  {k:"12/30",h:"1230",d:"12/30",wd:"수",hub:0},
+  {k:"12/31",h:"1231",d:"12/31",wd:"목",hub:1},
+  {k:"1/1",h:"0101",d:"1/1",wd:"금",hub:1},
+  {k:"1/2",h:"0102",d:"1/2",wd:"토",hub:2}
+];
+var HUBS=[
+  {name:"아오시마 쪽 거점",lat:31.81,lng:131.45},
+  {name:"시내 남쪽 거점",lat:31.90,lng:131.42},
+  {name:"시내 중심 거점",lat:31.91,lng:131.42}
+];
+var CHIPS=[
+  {id:"all",t:"전체",f:null},
+  {id:"surf",t:"서핑",f:["surf","surfshop"]},
+  {id:"see",t:"볼 곳",f:["place"]},
+  {id:"food",t:"먹을 곳",f:["food"]},
+  {id:"cafe",t:"카페/술",f:["cafe"]},
+  {id:"onsen",t:"온천",f:["onsen"]},
+  {id:"exp",t:"체험",f:["exp"]},
+  {id:"event",t:"행사",f:["event"]}
+];
+var CATCOLOR={surf:"#1F7FA6",surfshop:"#1F7FA6",place:"#6A5FB0",food:"#B03A78",cafe:"#8A6D3B",onsen:"#2F8F8F",exp:"#4F6D2F",event:"#9A7410"};
+var CATLEGEND=[["surf","서핑"],["place","볼 곳"],["food","먹을 곳"],["cafe","카페/술"],["onsen","온천"],["exp","체험"],["event","행사"]];
+var STLABEL={open:"연다",short:"단축",closed:"쉰다",unknown:"확인 필요"};
+var GROUPS=[["story","미야자키 이야기"],["surf","서핑"],["drive","운전"],["newyear","연말연시"],["food","음식"],["link","참고 자료"]];
+
+var state={d:0,c:"all",o:false,p:false,q:"",tab:"list",mapOpen:false,openId:null};
+var PLACES=[],NOTES=[];
+
+function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]});}
+function $(id){return document.getElementById(id);}
+
+/* 거리·시간 */
+function km(a,b,c,d){var R=6371,r=Math.PI/180,dl=(c-a)*r,dn=(d-b)*r;
+  var x=Math.sin(dl/2)*Math.sin(dl/2)+Math.cos(a*r)*Math.cos(c*r)*Math.sin(dn/2)*Math.sin(dn/2);
+  return 2*R*Math.asin(Math.sqrt(x));}
+function minutes(p,h){return Math.max(1,Math.round(km(h.lat,h.lng,p.lat,p.lng)*1.35/45*60));}
+function etaHtml(m){
+  if(m<90) return '<small>차로 약</small><span class="num">'+m+'<u>분</u></span>';
+  var r=Math.round(m/5)*5,H=Math.floor(r/60),M=r%60;
+  return '<small>차로 약</small><span class="num long">'+H+'<u>시간</u>'+(M?' '+M+'<u>분</u>':'')+'</span>';
+}
+function etaText(m){ if(m<90) return "약 "+m+"분"; var r=Math.round(m/5)*5,H=Math.floor(r/60),M=r%60; return "약 "+H+"시간"+(M?" "+M+"분":""); }
+
+function statusOf(p,dk){var s=p.days&&p.days[dk]; return STLABEL[s]?s:"unknown";}
+function chipFilter(id){for(var i=0;i<CHIPS.length;i++) if(CHIPS[i].id===id) return CHIPS[i].f; return null;}
+
+/* 주소 상태 */
+function readHash(){
+  var h=location.hash.replace(/^#/,""),o={};
+  h.split("&").forEach(function(kv){var a=kv.split("=");if(a[0])o[a[0]]=decodeURIComponent(a[1]||"");});
+  var di=-1; DATES.forEach(function(x,i){if(x.h===o.d)di=i;});
+  if(di>=0) state.d=di; else state.d=todayIndex();
+  if(CHIPS.some(function(c){return c.id===o.c;})) state.c=o.c;
+  state.o=o.o==="1"; state.p=o.p==="1"; state.q=o.q||"";
+  state.tab=o.t==="notes"?"notes":"list";
+}
+function writeHash(){
+  var p=["d="+DATES[state.d].h]; if(state.c!=="all")p.push("c="+state.c);
+  if(state.o)p.push("o=1"); if(state.p)p.push("p=1");
+  if(state.q)p.push("q="+encodeURIComponent(state.q));
+  if(state.tab==="notes")p.push("t=notes");
+  try{history.replaceState(null,"",location.pathname+location.search+"#"+p.join("&"));}catch(e){location.hash=p.join("&");}
+}
+function todayIndex(){
+  try{
+    var s=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Tokyo",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
+    var m=+s.slice(5,7),d=+s.slice(8,10),key=m+"/"+d;
+    for(var i=0;i<DATES.length;i++) if(DATES[i].k===key) return i;
+  }catch(e){}
+  return 0;
+}
+
+/* 날짜 띠 · 칩 */
+function buildStatic(){
+  $("days").innerHTML=DATES.map(function(x,i){return '<button data-i="'+i+'" aria-pressed="false"><span class="dt">'+x.d+'</span><span class="wd">'+x.wd+'요일</span></button>';}).join("");
+  $("chips").innerHTML=CHIPS.map(function(c){return '<button class="chip" data-c="'+c.id+'" aria-pressed="false">'+c.t+'</button>';}).join("");
+  $("legend").innerHTML=CATLEGEND.map(function(c){return '<span><i style="background:'+CATCOLOR[c[0]]+'"></i>'+c[1]+'</span>';}).join("")+'<span><i class="dia" style="background:#F2C230;border:2px solid #12303B"></i>오늘 거점</span>';
+  $("days").addEventListener("click",function(e){var b=e.target.closest("button");if(!b)return;state.d=+b.dataset.i;state.openId=null;render();});
+  $("chips").addEventListener("click",function(e){var b=e.target.closest("button");if(!b)return;state.c=b.dataset.c;render();});
+  $("swOpen").addEventListener("click",function(){state.o=!state.o;render();});
+  $("swPick").addEventListener("click",function(){state.p=!state.p;render();});
+  $("q").addEventListener("input",function(){state.q=this.value.trim();render();});
+  $("mapBtn").addEventListener("click",function(){state.mapOpen=!state.mapOpen;applyMapState();});
+  $("tabList").addEventListener("click",function(){state.tab="list";applyTab();writeHash();});
+  $("tabNotes").addEventListener("click",function(){state.tab="notes";applyTab();writeHash();window.scrollTo(0,0);});
+  $("list").addEventListener("click",function(e){
+    var h=e.target.closest(".head"); if(!h)return;
+    var id=h.parentNode.dataset.id; state.openId=state.openId===id?null:id; syncOpen(false);
+  });
+  window.addEventListener("hashchange",function(){readHash();$("q").value=state.q;render();applyTab();});
+}
+
+function applyTab(){
+  var l=state.tab==="list";
+  $("viewList").classList.toggle("hide",!l); $("viewNotes").classList.toggle("hide",l);
+  $("tabList").setAttribute("aria-selected",l); $("tabNotes").setAttribute("aria-selected",!l);
+  if(l&&state.mapOpen&&map) setTimeout(function(){map.invalidateSize();fit();},50);
+}
+
+/* 계산 */
+function visible(){
+  var dk=DATES[state.d].k,h=HUBS[DATES[state.d].hub],f=chipFilter(state.c),q=state.q.toLowerCase();
+  var out=[];
+  PLACES.forEach(function(p){
+    if(!p||typeof p.lat!=="number"||typeof p.lng!=="number") return;
+    if(f&&f.indexOf(p.cat)<0) return;
+    var st=statusOf(p,dk);
+    if(state.o&&st!=="open"&&st!=="short") return;
+    if(state.p&&p.pick!==3) return;
+    if(q){var t=((p.name||"")+" "+(p.ja||"")+" "+(p.en||"")).toLowerCase(); if(t.indexOf(q)<0) return;}
+    out.push({p:p,st:st,m:minutes(p,h)});
+  });
+  out.sort(function(a,b){var ca=a.st==="closed"?1:0,cb=b.st==="closed"?1:0; return ca-cb||a.m-b.m;});
+  return out;
+}
+
+/* 줄 그리기 */
+function row(v){
+  var p=v.p,dk=DATES[state.d].k;
+  var h='<div class="row'+(v.st==="closed"?' dim':'')+'" data-id="'+esc(p.id)+'">';
+  h+='<button class="head" aria-expanded="false"><span class="eta">'+etaHtml(v.m)+'</span><span><div class="nm">'+esc(p.name)+(p.pick===3?'<span class="pick3">꼭 갈 곳</span>':'')+'</div>';
+  if(p.ja) h+='<div class="ja">'+esc(p.ja)+'</div>';
+  if(p.why) h+='<div class="why">'+esc(p.why)+'</div>';
+  h+='<div class="line2">'+(p.price?'<span class="price">'+esc(p.price)+'</span>':'')+'<span class="st '+v.st+'">'+STLABEL[v.st]+'</span></div></span></button>';
+  h+='<div class="xwrap"><div class="xin"><div class="xbody">';
+  if(p.conf==="low") h+='<span class="flag">확인이 덜 된 정보</span>';
+  if(p.coordOk===false) h+='<span class="flag">위치는 어림입니다</span>';
+  if(p.story) h+='<p class="story">'+esc(p.story)+'</p>';
+  h+='<dl class="kv">';
+  if(p.hours) h+='<dt>영업시간</dt><dd>'+esc(p.hours)+'</dd>';
+  if(p.price) h+='<dt>가격</dt><dd>'+esc(p.price)+'</dd>';
+  if(p.stay) h+='<dt>머무는 시간</dt><dd>약 '+esc(p.stay)+'분</dd>';
+  if(p.parking) h+='<dt>주차</dt><dd>'+esc(p.parking)+'</dd>';
+  if(p.reserve) h+='<dt>예약</dt><dd>'+esc(p.reserve)+'</dd>';
+  if(p.phone) h+='<dt>전화</dt><dd><a href="tel:'+esc(String(p.phone).replace(/[^\d+]/g,""))+'">'+esc(p.phone)+'</a></dd>';
+  if(p.tip) h+='<dt>요령</dt><dd>'+esc(p.tip)+'</dd>';
+  h+='</dl>';
+  h+='<div class="five">'+DATES.map(function(x){var s=statusOf(p,x.k);return '<div class="'+s+(x.k===dk?' cur':'')+'"><b>'+x.d+'</b><span>'+STLABEL[s]+'</span></div>';}).join("")+'</div>';
+  if(p.daysNote) h+='<p class="note">'+esc(p.daysNote)+'</p>';
+  if(p.src&&p.src.length) h+='<div class="srcs">'+p.src.map(function(s){return '<a href="'+esc(s.u)+'" target="_blank" rel="noopener">'+esc(s.t||"출처")+'</a>';}).join("")+'</div>';
+  h+='<div class="btns"><a class="btn" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(p.ja||p.name)+'">구글맵에서 열기</a>';
+  if(p.coordOk===true) h+='<a class="btn alt" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination='+p.lat+','+p.lng+'">길찾기</a>';
+  h+='</div></div></div></div></div>';
+  return h;
+}
+
+function syncOpen(scroll){
+  var rows=document.querySelectorAll("#list .row");
+  rows.forEach(function(r){var on=r.dataset.id===state.openId;r.classList.toggle("open",on);r.querySelector(".head").setAttribute("aria-expanded",on);});
+  if(scroll&&state.openId){var r=document.querySelector('#list .row[data-id="'+(window.CSS&&CSS.escape?CSS.escape(state.openId):state.openId)+'"]');
+    if(r){var top=r.getBoundingClientRect().top+window.scrollY-150;window.scrollTo({top:top,behavior:"smooth"});}}
+}
+
+var cur=[];
+function render(){
+  var dt=DATES[state.d],h=HUBS[dt.hub];
+  document.querySelectorAll("#days button").forEach(function(b){b.setAttribute("aria-pressed",+b.dataset.i===state.d);});
+  $("hub").innerHTML='<b>'+dt.d+'</b>  '+esc(h.name)+'에서 가까운 순';
+  document.querySelectorAll("#chips button").forEach(function(b){b.setAttribute("aria-pressed",b.dataset.c===state.c);});
+  $("swOpen").setAttribute("aria-pressed",state.o); $("swPick").setAttribute("aria-pressed",state.p);
+  cur=visible();
+  var list=$("list"),empty=$("empty");
+  if(!cur.length){
+    list.innerHTML=""; list.classList.add("hide"); empty.classList.remove("hide"); $("count").textContent="";
+    var rel=[]; if(state.c!=="all")rel.push('<button class="btn alt" data-r="c">종류 풀기</button>');
+    if(state.o)rel.push('<button class="btn alt" data-r="o">"오늘 여는 곳만" 풀기</button>');
+    if(state.p)rel.push('<button class="btn alt" data-r="p">"꼭 갈 곳만" 풀기</button>');
+    if(state.q)rel.push('<button class="btn alt" data-r="q">검색어 지우기</button>');
+    if(!PLACES.length) empty.innerHTML='<h2>아직 보여 드릴 장소가 없습니다</h2><p>장소 정보를 불러오지 못했습니다. 잠시 뒤에 다시 열어 보세요.</p>';
+    else empty.innerHTML='<h2>조건에 맞는 곳이 없습니다</h2><p>고른 조건이 너무 좁은 것 같아요. 아래에서 풀어 보세요.</p><div class="btns">'+rel.join("")+'</div>';
+  } else {
+    empty.classList.add("hide"); list.classList.remove("hide");
+    $("count").textContent=cur.length+"곳이 보입니다. 가까운 순이고, 그날 쉬는 곳은 맨 아래입니다.";
+    list.innerHTML=cur.map(row).join("");
+    if(!cur.some(function(v){return v.p.id===state.openId;})) state.openId=null;
+    syncOpen(false);
+  }
+  writeHash();
+  updateMap();
+}
+document.addEventListener("click",function(e){
+  var b=e.target.closest("#empty [data-r]"); if(!b)return;
+  var r=b.dataset.r; if(r==="c")state.c="all"; if(r==="o")state.o=false; if(r==="p")state.p=false; if(r==="q"){state.q="";$("q").value="";}
+  render();
+});
+
+/* 지도 */
+var map=null,layer=null,mapFail=false;
+function applyMapState(){
+  var box=$("mapbox"),btn=$("mapBtn");
+  box.classList.toggle("hide",!state.mapOpen); $("legend").classList.toggle("hide",!state.mapOpen);
+  btn.setAttribute("aria-expanded",state.mapOpen); btn.textContent=state.mapOpen?"지도 접기":"지도 펴기";
+  if(state.mapOpen){ if(!map&&!mapFail) initMap(); if(map){setTimeout(function(){map.invalidateSize();updateMap();},30);} }
+}
+function initMap(){
+  try{
+    if(typeof L==="undefined") throw 0;
+    map=L.map("map",{zoomControl:true,attributionControl:true}).setView([31.88,131.43],10);
+    var t=L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:18,attribution:"© OpenStreetMap"}).addTo(map);
+    var errs=0; t.on("tileerror",function(){errs++; if(errs>6) showMapMsg("지도 그림을 불러오지 못했습니다. 목록으로 고르실 수 있습니다.");});
+    layer=L.layerGroup().addTo(map);
+  }catch(e){ mapFail=true; map=null; showMapMsg("지도를 불러오지 못했습니다. 목록으로 고르실 수 있습니다."); }
+}
+function showMapMsg(t){var m=$("mapmsg");m.textContent=t;m.classList.remove("hide");}
+function updateMap(){
+  if(!map||!layer) return;
+  layer.clearLayers();
+  var h=HUBS[DATES[state.d].hub];
+  L.marker([h.lat,h.lng],{icon:L.divIcon({className:"",html:'<div class="hubpin"></div>',iconSize:[18,18],iconAnchor:[9,9]}),title:h.name,keyboard:false}).addTo(layer).bindPopup('<span class="pp">'+esc(h.name)+'</span>');
+  cur.forEach(function(v){
+    var p=v.p,col=CATCOLOR[p.cat]||"#0E4A5C";
+    var m=L.circleMarker([p.lat,p.lng],{radius:9,color:"#fff",weight:2,fillColor:col,fillOpacity:v.st==="closed"?.45:.95}).addTo(layer);
+    m.bindTooltip(p.name);
+    m.on("click",function(){state.openId=p.id;syncOpen(true);});
+  });
+  fit();
+}
+function fit(){
+  if(!map) return;
+  var h=HUBS[DATES[state.d].hub],pts=[[h.lat,h.lng]];
+  cur.forEach(function(v){pts.push([v.p.lat,v.p.lng]);});
+  try{map.fitBounds(pts,{padding:[24,24],maxZoom:13});}catch(e){}
+}
+
+/* 읽을거리 */
+function buildNotes(){
+  var el=$("viewNotes");
+  if(!NOTES.length){el.innerHTML='<div class="empty"><h2>읽을거리가 아직 없습니다</h2><p>준비되면 이곳에 이야기와 요령이 올라옵니다.</p></div>';return;}
+  var h="";
+  GROUPS.forEach(function(g){
+    var items=NOTES.filter(function(n){return n&&n.group===g[0];}); if(!items.length) return;
+    h+='<h2>'+g[1]+'</h2>';
+    items.forEach(function(n){
+      h+='<div class="nt" data-id="'+esc(n.id)+'"><button aria-expanded="false"><span>'+esc(n.title)+'</span><span class="pm" aria-hidden="true">+</span></button><div class="xwrap"><div class="xin"><div class="nbody">'+(n.html||"")+'</div></div></div></div>';
+    });
+  });
+  el.innerHTML=h||'<div class="empty"><h2>읽을거리가 아직 없습니다</h2></div>';
+  el.addEventListener("click",function(e){
+    var b=e.target.closest(".nt>button"); if(!b)return;
+    var nt=b.parentNode,on=!nt.classList.contains("open");
+    nt.classList.toggle("open",on); b.setAttribute("aria-expanded",on); b.querySelector(".pm").textContent=on?"−":"+";
+  });
+  el.querySelectorAll(".nbody a").forEach(function(a){a.target="_blank";a.rel="noopener";});
+}
+
+/* 데이터 불러오기: 없어도 조용히 넘어감 */
+function load(){
+  var files=["data/places_01.js","data/places_02.js","data/places_03.js","data/places_04.js","data/places_05.js","data/zz_fix.js"];
+  if(/[?&]sample=1/.test(location.search)) files=["data/_sample.js"];
+  var left=files.length,done=false;
+  function fin(){ if(done)return; done=true;
+    PLACES=(window.PLACES||[]).filter(function(p){return p&&p.id;}); NOTES=window.NOTES||[];
+    buildNotes(); render(); applyTab(); }
+  files.forEach(function(f){
+    var s=document.createElement("script"); s.src=f; s.async=false;
+    s.onload=s.onerror=function(){ if(--left===0) fin(); };
+    document.head.appendChild(s);
+  });
+  setTimeout(fin,8000);
+}
+
+try{ readHash(); buildStatic(); $("q").value=state.q; }catch(e){}
+load();
+})();
+</script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" onerror="void 0"></script>
+</body>
+</html>
