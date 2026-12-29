@@ -94,6 +94,20 @@ a{color:var(--main)}
 .st.short{color:var(--open-t)} .st.short::before{background:linear-gradient(90deg,var(--open) 50%,transparent 50%);border:1.5px solid var(--open);border-radius:50%}
 .st.closed{color:var(--closed-t)} .st.closed::before{background:var(--closed);clip-path:polygon(0 0,100% 100%,100% 0,0 100%);}
 .st.unknown{color:var(--unk-t)} .st.unknown::before{border:2px solid var(--unk);border-radius:2px}
+.vb{color:var(--main);font-weight:600;font-size:12.5px;border-bottom:1px solid var(--main);line-height:1.3}
+.vb.mix{color:var(--unk-t);border-bottom-color:var(--unk-t)}
+.vb.wk{border-bottom:0;color:var(--sub);font-weight:500}
+.five.wk3{grid-template-columns:repeat(3,1fr)}
+.five.wk3 div{padding:6px}
+.voices{margin:0 0 12px}
+.voices h3{margin:0 0 6px;font-size:12px;font-weight:700;letter-spacing:.06em;color:var(--main);border-bottom:1px solid var(--line);padding-bottom:3px}
+.vc{border-left:3px solid var(--main);padding:2px 0 2px 9px;margin:0 0 9px;font-size:14px}
+.vc.must{border-left-color:var(--sun)} .vc.mixed{border-left-color:#6F8790} .vc.bad{border-left-color:#C8452F}
+.vc .vh{font-size:12px;color:var(--sub);font-weight:600;overflow-wrap:anywhere}
+.vc .vs{margin:1px 0 0;overflow-wrap:anywhere}
+.vc .vq{margin:2px 0 0;font-size:12.5px;color:var(--sub);font-family:var(--serif);overflow-wrap:anywhere}
+.vc .vl{display:inline-block;font-size:12.5px;min-height:30px;line-height:30px}
+.vmore{min-height:44px;padding:0 14px;border:1px solid var(--main);background:transparent;color:var(--main);font-weight:600;font-size:14px}
 .xwrap{display:grid;grid-template-rows:0fr;transition:grid-template-rows .22s ease}
 .row.open .xwrap{grid-template-rows:1fr}
 .xin{overflow:hidden}
@@ -184,7 +198,7 @@ a{color:var(--main)}
 
     <section id="viewNotes" class="notes hide"></section>
 
-    <p class="foot">가격과 영업시간은 2026년 12월 29일에 확인한 내용입니다. '확인 필요'는 가기 전에 전화해 보세요.</p>
+    <p class="foot">가격과 영업시간은 2026년 12월 29일에 확인한 내용입니다. '확인 필요'는 가기 전에 전화해 보세요. '로컬'은 현지인·현지 매체가 권한 곳입니다.</p>
   </main>
 </div>
 
@@ -210,16 +224,18 @@ var HUBS=[
 ];
 var CHIPS=[
   {id:"all",t:"전체",f:null},
+  {id:"local",t:"로컬",f:null},
   {id:"surf",t:"서핑",f:["surf","surfshop"]},
   {id:"see",t:"볼 곳",f:["place"]},
   {id:"food",t:"먹을 곳",f:["food"]},
   {id:"cafe",t:"카페/술",f:["cafe"]},
   {id:"onsen",t:"온천",f:["onsen"]},
   {id:"exp",t:"체험",f:["exp"]},
-  {id:"event",t:"행사",f:["event"]}
+  {id:"event",t:"행사",f:["event"]},
+  {id:"work",t:"일하기 좋은 곳",f:null}
 ];
-var CATCOLOR={surf:"#1F7FA6",surfshop:"#1F7FA6",place:"#6A5FB0",food:"#B03A78",cafe:"#8A6D3B",onsen:"#2F8F8F",exp:"#4F6D2F",event:"#9A7410"};
-var CATLEGEND=[["surf","서핑"],["place","볼 곳"],["food","먹을 곳"],["cafe","카페/술"],["onsen","온천"],["exp","체험"],["event","행사"]];
+var CATCOLOR={surf:"#1F7FA6",surfshop:"#1F7FA6",place:"#6A5FB0",food:"#B03A78",cafe:"#8A6D3B",onsen:"#2F8F8F",exp:"#4F6D2F",event:"#9A7410",work:"#5B7A8C"};
+var CATLEGEND=[["surf","서핑"],["place","볼 곳"],["food","먹을 곳"],["cafe","카페/술"],["onsen","온천"],["exp","체험"],["event","행사"],["work","일하기 좋은 곳"]];
 var STLABEL={open:"연다",short:"단축",closed:"쉰다",unknown:"확인 필요"};
 var GROUPS=[["story","미야자키 이야기"],["surf","서핑"],["drive","운전"],["newyear","연말연시"],["food","음식"],["link","참고 자료"]];
 
@@ -251,7 +267,7 @@ function readHash(){
   var di=-1; DATES.forEach(function(x,i){if(x.h===o.d)di=i;});
   if(di>=0) state.d=di; else state.d=todayIndex();
   if(CHIPS.some(function(c){return c.id===o.c;})) state.c=o.c;
-  state.o=o.o==="1"; state.p=o.p==="1"; state.q=o.q||"";
+  state.o=o.o==="1"; state.p=o.p==="1"; if(o.l==="1") state.c="local"; state.q=o.q||"";
   state.tab=o.t==="notes"?"notes":"list";
 }
 function writeHash(){
@@ -284,6 +300,8 @@ function buildStatic(){
   $("tabList").addEventListener("click",function(){state.tab="list";applyTab();writeHash();});
   $("tabNotes").addEventListener("click",function(){state.tab="notes";applyTab();writeHash();window.scrollTo(0,0);});
   $("list").addEventListener("click",function(e){
+    var vm=e.target.closest(".vmore");
+    if(vm){var rest=vm.parentNode.querySelector(".vrest"); rest.classList.remove("hide"); vm.remove(); return;}
     var h=e.target.closest(".head"); if(!h)return;
     var id=h.parentNode.dataset.id; state.openId=state.openId===id?null:id; syncOpen(false);
   });
@@ -307,11 +325,73 @@ function visible(){
     var st=statusOf(p,dk);
     if(state.o&&st!=="open"&&st!=="short") return;
     if(state.p&&p.pick!==3) return;
-    if(q){var t=((p.name||"")+" "+(p.ja||"")+" "+(p.en||"")).toLowerCase(); if(t.indexOf(q)<0) return;}
+    if(state.c==="local"&&!localPick(p)) return;
+    if(state.c==="work"&&!(p.cat==="work"||p.work)) return;
+    if(q){var t=((p.name||"")+" "+(p.ja||"")+" "+(p.en||"")).toLowerCase();
+      (p.voices||[]).forEach(function(x){t+=" "+(x.say||"")+" "+(x.by||"");}); t=t.toLowerCase(); if(t.indexOf(q)<0) return;}
     out.push({p:p,st:st,m:minutes(p,h)});
   });
   out.sort(function(a,b){var ca=a.st==="closed"?1:0,cb=b.st==="closed"?1:0; return ca-cb||a.m-b.m;});
   return out;
+}
+
+/* 추천의 말 */
+var WHO={local:"현지인",media:"현지 매체",kr:"한국 여행자",jp:"일본 여행자",en:"영어권 여행자",score:"평점"};
+var WORD=["local","media","kr","jp","en","score"];
+function isPos(x){return x.tone==="must"||x.tone==="good";}
+function isLoc(x){return x.who==="local"||x.who==="media";}
+function localPick(p){return (p.voices||[]).some(function(x){return isLoc(x)&&isPos(x);});}
+function badge(p){
+  var vs=p.voices||[]; if(!vs.length) return "";
+  var pos=vs.filter(isPos);
+  if(!pos.length) return '<span class="vb mix">평이 엇갈림</span>';
+  var loc=pos.filter(isLoc).length;
+  return '<span class="vb">'+(loc?'현지 추천 '+loc:'추천 '+pos.length)+'</span>';
+}
+function voiceHtml(x){
+  var tone=x.tone==="must"||x.tone==="mixed"||x.tone==="bad"?x.tone:"good";
+  var h='<div class="vc '+tone+'"><div class="vh">'+esc(WHO[x.who]||"기타")+(x.by?' · '+esc(x.by):'')+(x.date?' · '+esc(x.date):'')+'</div>';
+  if(x.say) h+='<p class="vs">'+esc(x.say)+'</p>';
+  if(x.quote) h+='<p class="vq">\u201C'+esc(x.quote)+'\u201D</p>';
+  if(x.u&&/^https?:/i.test(x.u)) h+='<a class="vl" href="'+esc(x.u)+'" target="_blank" rel="noopener">'+esc(x.t||"출처")+'</a>';
+  else if(x.t) h+='<span class="vl vt">'+esc(x.t)+'</span>';
+  return h+'</div>';
+}
+function voicesBlock(p){
+  var vs=p.voices||[]; if(!vs.length) return "";
+  var h='<div class="voices"><h3>다녀온 사람들의 말</h3>';
+  h+=vs.slice(0,4).map(voiceHtml).join("");
+  if(vs.length>4) h+='<div class="vrest hide">'+vs.slice(4).map(voiceHtml).join("")+'</div><button class="vmore">나머지 '+(vs.length-4)+'개 더 보기</button>';
+  return h+'</div>';
+}
+function attachVoices(){
+  var by={};
+  (window.VOICES||[]).forEach(function(x){ if(x&&x.id&&(x.say||x.quote)) (by[x.id]=by[x.id]||[]).push(x); });
+  PLACES.forEach(function(p){
+    var seen={},arr=[];
+    (by[p.id]||[]).forEach(function(x){var k=(x.u||"")+"|"+(x.say||""); if(seen[k])return; seen[k]=1; arr.push(x);});
+    arr.sort(function(a,b){var i=WORD.indexOf(a.who),j=WORD.indexOf(b.who); return (i<0?9:i)-(j<0?9:j);});
+    p.voices=arr;
+  });
+}
+
+/* 일하기 */
+function wv(v,k){return v&&v[k]!=null&&v[k]!==""?String(v[k]):"미확인";}
+function workLine(p){
+  var w=p.work; if(!w) return "";
+  var a=[]; a.push("와이파이 "+wv(w,"wifi")); a.push("콘센트 "+wv(w,"power"));
+  return '<span class="vb wk">'+esc(a.join(", "))+'</span>';
+}
+function workBlock(p){
+  var w=p.work; if(!w) return "";
+  var h='<div class="five wk3">'+[["와이파이","wifi"],["콘센트","power"],["조용한 정도","quiet"]].map(function(x){return '<div><b>'+x[0]+'</b><span>'+esc(wv(w,x[1]))+'</span></div>';}).join("")+'</div>';
+  if(w.note) h+='<p class="note">'+esc(w.note)+'</p>';
+  return h;
+}
+function attachWork(){
+  var m={}; (window.WORKTAGS||[]).forEach(function(t){if(t&&t.id)m[t.id]=t;});
+  PLACES.forEach(function(p){ if(!p.work&&m[p.id]){var t=m[p.id];p.work={wifi:t.wifi,power:t.power,quiet:t.quiet,note:t.note};}
+    else if(p.work&&m[p.id]&&m[p.id].note&&!p.work.note) p.work.note=m[p.id].note; });
 }
 
 /* 줄 그리기 */
@@ -321,11 +401,12 @@ function row(v){
   h+='<button class="head" aria-expanded="false"><span class="eta">'+etaHtml(v.m)+'</span><span><div class="nm">'+esc(p.name)+(p.pick===3?'<span class="pick3">꼭 갈 곳</span>':'')+'</div>';
   if(p.ja) h+='<div class="ja">'+esc(p.ja)+'</div>';
   if(p.why) h+='<div class="why">'+esc(p.why)+'</div>';
-  h+='<div class="line2">'+(p.price?'<span class="price">'+esc(p.price)+'</span>':'')+'<span class="st '+v.st+'">'+STLABEL[v.st]+'</span></div></span></button>';
+  h+='<div class="line2">'+(p.price?'<span class="price">'+esc(p.price)+'</span>':'')+badge(p)+workLine(p)+'<span class="st '+v.st+'">'+STLABEL[v.st]+'</span></div></span></button>';
   h+='<div class="xwrap"><div class="xin"><div class="xbody">';
   if(p.conf==="low") h+='<span class="flag">확인이 덜 된 정보</span>';
   if(p.coordOk===false) h+='<span class="flag">위치는 어림입니다</span>';
   if(p.story) h+='<p class="story">'+esc(p.story)+'</p>';
+  h+=voicesBlock(p)+workBlock(p);
   h+='<dl class="kv">';
   if(p.hours) h+='<dt>영업시간</dt><dd>'+esc(p.hours)+'</dd>';
   if(p.price) h+='<dt>가격</dt><dd>'+esc(p.price)+'</dd>';
@@ -445,11 +526,11 @@ function buildNotes(){
 
 /* 데이터 불러오기: 없어도 조용히 넘어감 */
 function load(){
-  var files=["data/places_01.js","data/places_02.js","data/places_03.js","data/places_04.js","data/places_05.js","data/zz_fix.js"];
-  if(/[?&]sample=1/.test(location.search)) files=["data/_sample.js"];
+  var files=["data/places_01.js","data/places_02.js","data/places_03.js","data/places_04.js","data/places_05.js","data/places_06a.js","data/places_06b.js","data/places_06c.js","data/places_06d.js","data/places_06e.js","data/places_06w.js","data/voices_a.js","data/voices_b.js","data/voices_c.js","data/voices_d.js","data/voices_e.js","data/zz_fix.js"];
+  if(/[?&]sample=1/.test(location.search)) files=["data/_sample.js","data/_sample_voices.js"];
   var left=files.length,done=false;
   function fin(){ if(done)return; done=true;
-    PLACES=(window.PLACES||[]).filter(function(p){return p&&p.id;}); NOTES=window.NOTES||[];
+    PLACES=(window.PLACES||[]).filter(function(p){return p&&p.id;}); NOTES=window.NOTES||[]; attachVoices(); attachWork();
     buildNotes(); render(); applyTab(); }
   files.forEach(function(f){
     var s=document.createElement("script"); s.src=f; s.async=false;
